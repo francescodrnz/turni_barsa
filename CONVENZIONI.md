@@ -152,8 +152,8 @@ smistato tutto e committato.
 
 ### Le unità
 Una sola: il repo intero (parser in `main.py`, interfaccia
-Streamlit in `app.py`). Il README è `README.md` alla radice. `old/` contiene
-script vecchi non più usati.
+Streamlit in `app.py`, archivio in `archivio.py`). Il README è `README.md` alla
+radice. `old/` contiene script vecchi non più usati.
 
 ### Il README di un'unità
 Sezioni fisse, sempre queste, vuote se non servono:
@@ -170,15 +170,9 @@ comportamenti noti` · `Comandi utili` · `Decisioni collegate`.
 
 ### Cosa controlla /revisione
 Oltre alle regole vincolanti di `CLAUDE.md`:
-- Nessun PDF dei turni (originali o generati) nel repo: contengono nomi,
-  malattie e permessi dei colleghi.
-- `main.py` gira ancora in locale senza Streamlit (import e CLI).
-- Dopo una modifica al parser: turni di Crudele Francesco rigenerati
-  sull'ultimo PDF e confrontati a occhio con la tabella originale, più il
-  controllo su tutti i PDF di `pdf_turni/` (comando nel README): nessun "DA
-  GUARDARE", errori solo sulle scansioni.
-- Nessuna riga col cognome che finisce in "Riposo" o in un luogo sbagliato
-  senza avviso.
+- Dopo una modifica al parser, la verifica di `CLAUDE.md` › Verifica è stata
+  fatta e l'esito osservato.
+- I comandi del README che usano le funzioni toccate girano ancora.
 
 ### Cosa guarda /secondo-parere
 - Il PDF cambia layout senza preavviso: righe aggiunte o tolte, orari
@@ -187,8 +181,7 @@ Oltre alle regole vincolanti di `CLAUDE.md`:
   di un blocco senza bordi), qualificatori in colonna 0 ("domenica",
   "sabato e domenica"…), orari su più righe, formati sporchi (`12,00-18,00`,
   `09:0011:00`).
-- Su Streamlit Cloud i file scritti dall'app non sopravvivono a un riavvio:
-  una struttura modificata lì va esportata e committata.
+- Su Streamlit Cloud i file scritti dall'app non sopravvivono a un riavvio.
 
 ### Rilascio
 Il push su `main` è il rilascio: Streamlit Cloud ridistribuisce da solo.
