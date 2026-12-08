@@ -15,3 +15,4 @@ Modello in `0000-modello.md`. Le regole stanno in `../CONVENZIONI.md`.
 | 0006 | Pulizia bagni: la legenda dice quali colori, l'orario del turno dice quale pulizia | decisa | trasversale |
 | 0007 | Layout del PDF generato: striscia della settimana più elenco dei giorni | decisa | trasversale |
 | 0008 | Indicazioni della settimana nel PDF generato | decisa | trasversale |
+| 0009 | Archivio dei fogli turni in un repo GitHub privato | decisa | trasversale |

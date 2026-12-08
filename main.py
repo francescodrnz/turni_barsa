@@ -366,6 +366,12 @@ def _first_day_date(days, reference):
     return start
 
 
+def week_start(table, today=None):
+    """Data del primo giorno della tabella, None se non è certa (vedi _first_day_date)."""
+    days = [table["days"][col] for col in sorted(table["days"])]
+    return _first_day_date(days, table.get("creato") or today or date.today())
+
+
 def output_filename(table, surname, today=None):
     """
     Nome del PDF generato, ricavato dal contenuto: il nome del file in input cambia
@@ -374,8 +380,7 @@ def output_filename(table, surname, today=None):
     """
     surname = re.sub(r'[\\/:*?"<>|]+', ' ', surname).strip()  # niente percorsi o caratteri vietati
     days = [table["days"][col] for col in sorted(table["days"])]
-    reference = table.get("creato") or today or date.today()
-    start = _first_day_date(days, reference)
+    start = week_start(table, today)
     if start is None:
         return f"Turni {surname} dal {int(days[0][1]):02d} al {int(days[-1][1]):02d}.pdf"
     end = start + timedelta(len(days) - 1)
@@ -389,7 +394,7 @@ def week_period(table, today=None):
     output_filename. Mese e anno del primo giorno compaiono solo se cambiano.
     """
     days = [table["days"][col] for col in sorted(table["days"])]
-    start = _first_day_date(days, table.get("creato") or today or date.today())
+    start = week_start(table, today)
     if start is None:
         return f"dal {int(days[0][1])} al {int(days[-1][1])}"
     end = start + timedelta(len(days) - 1)

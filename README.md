@@ -161,6 +161,17 @@ su Streamlit Cloud) e uno script interattivo da terminale (`main.py`).
 
 `old/` contiene script vecchi non più usati.
 
+**Archivio (`archivio.py`, barra laterale di `app.py`)** — decisione 0009
+- I fogli originali stanno nel repo privato `francescodrnz/turni_barsa_archivio`,
+  in `fogli/<primo giorno>_<ultimo>_<creazione>_<sha8>.pdf`. `archivio.py` parla
+  con l'API di GitHub e non dipende da Streamlit; l'elenco si ricava dai nomi.
+- Ogni foglio letto bene (file o link Adobe) si salva da solo, con la settimana
+  di `week_start`. Lo stesso file si riconosce dallo SHA git dei byte e si
+  salta. Se il repo risulta pubblico, `save` si rifiuta.
+- Un foglio scelto dall'archivio (`archive_pick`) ha la precedenza su file e
+  link, che si svuotano cambiando chiave (`upload_run`); un nuovo caricamento
+  annulla la scelta. `.streamlit/config.toml` fissa il tema scuro.
+
 ## Come si usa
 - **App online**: si apre l'app su Streamlit Cloud, si carica il PDF (o si
   incolla il link Adobe), si scrive il cognome e si scarica il PDF. Se compare
@@ -169,12 +180,18 @@ su Streamlit Cloud) e uno script interattivo da terminale (`main.py`).
 - **In locale**: il `.venv` del repo è creato con `uv` e non ha `pip`; i
   pacchetti si installano con `uv pip install -p .venv/bin/python -r
   requirements.txt`. Per il solo parser e il PDF bastano `pdfplumber`, `fpdf2` e
-  `uharfbuzz` (`requests` solo per Gemini); la vecchia `fpdf` va tolta (`uv pip uninstall -p
+  `uharfbuzz` (`requests` solo per i modelli); la vecchia `fpdf` va tolta (`uv pip uninstall -p
   .venv/bin/python fpdf`) perché usa lo stesso nome di modulo. Si lancia `main.py` da una cartella che contiene il PDF: il
   programma propone tutti i PDF della cartella tranne quelli che iniziano con
   "Turni ", chiede il cognome, stampa avvisi e turni e scrive il PDF nella
   cartella corrente.
 - **In locale, app**: dopo i requisiti, `.venv/bin/streamlit run app.py`.
+- **Archivio**: si apre con la password, in fondo alla barra laterale. Il clic
+  su una settimana la usa come input; accanto, scarica ed elimina. Compare solo
+  con tutti e tre i Secrets: `ARCHIVE_REPO` (`francescodrnz/turni_barsa_archivio`),
+  `ARCHIVE_PASSWORD` e `ARCHIVE_TOKEN`, un token GitHub fine-grained limitato a
+  quel repo con permesso Contents: Read and write (GitHub → Settings →
+  Developer settings).
 - **Chiavi dei modelli** (facoltative; senza, le etichette sono "Nota N"):
   Groq (console.groq.com → API Keys) e/o Gemini (Google AI Studio), tutte e
   due gratuite. Su Streamlit Cloud: Manage app → Settings → Secrets, una riga
@@ -242,6 +259,11 @@ il controllo su tutti i PDF di `pdf_turni/` (Comandi utili).
   45 caratteri; 0,3-0,6 s per PDF.
 
 ## Limiti e comportamenti noti
+- **Archivio**: una scansione caricata dall'app non si archivia (non se ne
+  ricava la settimana); quelle già in archivio si vedono ma non danno turni. Un
+  foglio eliminato si recupera dalla cronologia del repo privato. Un foglio
+  aggiunto direttamente su GitHub compare entro 5 minuti. Con "token scaduto"
+  se ne crea uno nuovo e si cambia `ARCHIVE_TOKEN`; i turni escono lo stesso.
 - **Indicazioni**: una nota va solo sul primo luogo che nomina con una parola
   del suo nome ("borgia", "puttilli", "simeone"); se lo chiama in un altro modo
   non ha etichette, nemmeno con Gemini, ma il testo c'è sempre in fondo al PDF.
@@ -363,6 +385,8 @@ uv pip install -p .venv/bin/python -r requirements.txt && .venv/bin/streamlit ru
 ```
 
 ## Decisioni collegate
+- [0009](decisioni/0009-archivio-su-repo-github-privato.md) — Archivio dei fogli
+  turni in un repo GitHub privato.
 - [0008](decisioni/0008-indicazioni-della-settimana.md) — Indicazioni della
   settimana nel PDF: testo intero, etichetta sul primo luogo nominato, Gemini
   facoltativo per riassumere e restringere.

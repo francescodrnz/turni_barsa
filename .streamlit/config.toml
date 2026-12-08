@@ -1,0 +1,3 @@
+# Il CSS di app.py è pensato per il tema scuro: col tema chiaro del browser il testo spariva
+[theme]
+base = "dark"

@@ -11,13 +11,18 @@ from main import (
     table_debug_rows,
     output_filename,
     week_period,
+    week_start,
     notes_with_labels,
     llm_notes,
     LLM_PROVIDERS,
     readable_note,
     format_day_for_display as _day,
 )
+from archivio import Archive, ArchiveError, blob_sha
+from datetime import date, timedelta
+import hmac
 import tempfile
+import time
 import os
 import re
 import pandas as pd
@@ -65,6 +70,30 @@ st.markdown("""
     section[data-testid="stSidebar"] label {
         color: #f8fafc !important;
         font-weight: 500;
+    }
+    
+    /* Archivio: settimana, scarica ed elimina sempre sulla stessa riga */
+    [class*="st-key-archive_row_"] {
+        flex-wrap: nowrap !important;
+        gap: 4px !important;
+    }
+    [class*="st-key-archive_row_"] > div:first-child {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+    }
+    .st-key-archive_list {
+        gap: 6px !important;
+    }
+    .st-key-archive_list button {
+        text-transform: none !important;
+        letter-spacing: normal !important;
+        padding: 4px 8px !important;
+        min-height: 36px;
+    }
+    .st-key-archive_list button p {
+        font-size: 0.875rem;
+        line-height: 1.25;
+        white-space: normal !important;  /* più versioni o cambio d'anno: su due righe, non tagliata */
     }
     
     /* Tabs styling - Modern Dark */
@@ -327,6 +356,11 @@ def init_session_state():
         'notes_source': "",
         'pdf_warning': None,
         'notes_run': 0,
+        'archive_open': False,    # password dell'archivio già data in questa sessione
+        'archive_pick': None,     # foglio dell'archivio usato come input
+        'archived': set(),        # fogli già passati all'archivio: uno eliminato non rientra da solo
+        'sheet_only': None,       # motivo per cui di un foglio dell'archivio si vede solo l'originale
+        'upload_run': 0,
     }
     for k, v in defaults.items():
         if k not in st.session_state:
@@ -386,6 +420,120 @@ def cached_llm(request_json, settings):
     return llm_notes(request_json, settings)
 
 
+def archive_settings():
+    """(token, repo, password) dai Secrets; None se ne manca uno: senza, l'archivio non c'è."""
+    try:
+        values = tuple(str(st.secrets.get(n) or "") for n in ("ARCHIVE_TOKEN", "ARCHIVE_REPO", "ARCHIVE_PASSWORD"))
+    except Exception:
+        return None
+    return values if all(values) else None
+
+
+@st.cache_data(show_spinner=False, ttl=300)
+def archive_list(repo, _archive):
+    return _archive.list()
+
+
+@st.cache_data(show_spinner=False, max_entries=10)
+def archive_read(repo, sha, _archive):
+    return _archive.read(sha)
+
+
+def archive_sheet(archive, pdf_data, table):
+    """Mette in archivio il foglio appena letto. Un errore qui non ferma i turni."""
+    sha = blob_sha(pdf_data)
+    if sha in st.session_state.archived:
+        return
+    start = week_start(table)
+    if start is None:
+        st.warning("Foglio non archiviato: la settimana non è certa.")
+        return
+    try:
+        saved = archive.save(pdf_data, start, start + timedelta(len(table["days"]) - 1),
+                             table.get("creato") or date.today())
+    except ArchiveError as e:
+        st.warning(f"Foglio non archiviato: {e}")
+        return
+    st.session_state.archived.add(sha)
+    if saved:
+        archive_list.clear()
+        st.toast("Foglio aggiunto all'archivio", icon="🗂️")
+
+
+def pick_sheet(sheet):
+    """Il foglio dell'archivio diventa l'input: file e link si svuotano (chiavi nuove)."""
+    st.session_state.archive_pick = sheet
+    st.session_state.last_processed_key = None
+    st.session_state.upload_run += 1
+
+
+def drop_pick():
+    st.session_state.archive_pick = None
+
+
+def full_label(sheet):
+    """Etichetta con l'anno, per quando non c'è il menu dell'anno accanto."""
+    if sheet["start"].year != sheet["end"].year:
+        return sheet["label"]
+    week, sep, version = sheet["label"].partition(" · ")
+    return f"{week} {sheet['end'].year}{sep}{version}"
+
+
+@st.dialog("Eliminare il foglio?")
+def confirm_delete(sheet, archive):
+    st.write(f"Settimana **{full_label(sheet)}**")
+    if st.button("🗑️ Elimina", type="primary", width="stretch"):
+        try:
+            archive.delete(sheet)
+        except ArchiveError as e:
+            st.error(f"Non eliminato: {e}")
+            return
+        archive_list.clear()
+        st.rerun()
+
+
+def show_archive(archive, password):
+    """Sezione Archivio della barra laterale. Ritorna il foglio di cui si è chiesta l'eliminazione."""
+    st.markdown("### 🗂️ Archivio")
+    if not st.session_state.archive_open:
+        with st.form("archive_login", border=False):
+            typed = st.text_input("Password dell'archivio", type="password", placeholder="Password",
+                                  label_visibility="collapsed")
+            if st.form_submit_button("Apri archivio", width="stretch"):
+                if hmac.compare_digest(typed.encode(), password.encode()):
+                    st.session_state.archive_open = True
+                    st.rerun()
+                time.sleep(1)
+                st.error("Password sbagliata.")
+        return None
+
+    try:
+        sheets = archive_list(archive.repo, archive)
+    except ArchiveError as e:
+        st.error(f"Archivio non disponibile: {e}")
+        return None
+    if not sheets:
+        st.caption("Ancora vuoto: i fogli caricati finiscono qui.")
+        return None
+
+    years = sorted({s["start"].year for s in sheets}, reverse=True)
+    year = st.selectbox("Anno", years, label_visibility="collapsed")
+    to_delete = None
+    picked = st.session_state.archive_pick
+    with st.container(height=330, border=False, key="archive_list"):
+        for s in (s for s in sheets if s["start"].year == year):
+            with st.container(horizontal=True, gap="small", key=f"archive_row_{s['sha']}"):
+                st.button(s["label"], key=f"pick_{s['sha']}", width="stretch", on_click=pick_sheet, args=(s,),
+                          type="primary" if picked and picked["sha"] == s["sha"] else "secondary")
+                st.download_button("", data=lambda sha=s["sha"]: archive_read(archive.repo, sha, archive),
+                                   file_name=f"Servizio custodia {s['start']} - {s['end']}.pdf",
+                                   mime="application/pdf", icon=":material/download:", help="Scarica", type="tertiary",
+                                   key=f"get_{s['sha']}", on_click="ignore")
+                if st.button("", icon=":material/delete:", help="Elimina", type="tertiary", key=f"del_{s['sha']}"):
+                    to_delete = s
+    return to_delete
+
+
 def describe_rules(note):
     """A quali turni va l'etichetta di un'indicazione, in parole."""
     if note.get("pulizia"):
@@ -411,6 +559,9 @@ def describe_rules(note):
 # ── App Logic ────────────────────────────────────────────────────────────────
 
 init_session_state()
+archive_conf = archive_settings()
+archive = Archive(*archive_conf[:2]) if archive_conf else None
+sheet_to_delete = None
 
 # ── Sidebar ──────────────────────────────────────────────────────────────────
 with st.sidebar:
@@ -423,9 +574,11 @@ with st.sidebar:
     adobe_url = ""
     
     if input_method == "File PDF":
-        uploaded_file = st.file_uploader("Scegli il PDF dei turni", type="pdf", label_visibility="collapsed")
+        uploaded_file = st.file_uploader("Scegli il PDF dei turni", type="pdf", label_visibility="collapsed",
+                                         key=f"upload_{st.session_state.upload_run}", on_change=drop_pick)
     else:
-        adobe_url = st.text_input("Inserisci il link Adobe Acrobat", placeholder="https://acrobat.adobe.com/id/...")
+        adobe_url = st.text_input("Inserisci il link Adobe Acrobat", placeholder="https://acrobat.adobe.com/id/...",
+                                  key=f"adobe_{st.session_state.upload_run}", on_change=drop_pick)
         
     surname_input = st.text_input("Cognome da cercare", placeholder="Es: Rossi", value=st.session_state.surname if st.session_state.surname else "Crudele Francesco")
     
@@ -436,8 +589,12 @@ with st.sidebar:
     pdf_data = None
     file_name_display = "-"
     
-    if (uploaded_file or adobe_url) and surname_input:
-        if uploaded_file:
+    picked = st.session_state.archive_pick
+    if (picked or uploaded_file or adobe_url) and surname_input:
+        if picked:
+            current_proc_key = f"archivio_{picked['sha']}_{surname_input}"
+            file_name_display = full_label(picked)
+        elif uploaded_file:
             current_proc_key = f"{uploaded_file.name}_{surname_input}_{len(uploaded_file.getvalue())}"
             pdf_data = uploaded_file.getvalue()
             file_name_display = uploaded_file.name
@@ -448,15 +605,22 @@ with st.sidebar:
     should_auto_trigger = (
         current_proc_key is not None and 
         st.session_state.get("last_processed_key") != current_proc_key and
-        uploaded_file is not None
+        (uploaded_file is not None or picked is not None)
     )
     
-    btn_disabled = not ((uploaded_file is not None or adobe_url.strip() != "") and surname_input.strip() != "")
+    btn_disabled = not ((picked is not None or uploaded_file is not None or adobe_url.strip() != "") and surname_input.strip() != "")
     btn_clicked = st.button("🚀 GENERA TURNI", type="primary", width="stretch", disabled=btn_disabled)
     
     if btn_clicked or should_auto_trigger:
+        st.session_state.sheet_only = None
         with st.spinner("Scaricamento ed estrazione dati..." if adobe_url else "Estrazione dati..."):
-            if adobe_url and not uploaded_file:
+            if picked:
+                st.session_state.last_processed_key = current_proc_key  # se fallisce non riprova a ogni clic
+                try:
+                    pdf_data = archive_read(archive.repo, picked["sha"], archive)
+                except ArchiveError as e:
+                    st.error(f"Foglio non scaricato dall'archivio: {e}")
+            elif adobe_url and not uploaded_file:
                 pdf_data, extracted_filename = download_adobe_pdf(adobe_url)
                 if not pdf_data:
                     st.error("Errore nel download del PDF dal link fornito. Assicurati che sia un link valido.")
@@ -472,7 +636,12 @@ with st.sidebar:
                     table = read_shift_table(tmp_path)
                 except ValueError as e:
                     table = None
-                    st.error(str(e))
+                    if picked:  # es. una scansione: i turni non si estraggono, il foglio si guarda
+                        st.session_state.sheet_only = str(e)
+                        st.session_state.input_pdf_bytes = pdf_data
+                        st.session_state.pdf_processed = False
+                    else:
+                        st.error(str(e) + (" Foglio non archiviato." if archive else ""))
                 finally:
                     os.remove(tmp_path)
                 if table:
@@ -491,16 +660,29 @@ with st.sidebar:
                         table, settings, call=cached_llm)
                     st.session_state.notes_run += 1  # tabella delle indicazioni nuova: niente modifiche vecchie
                     st.toast(f"Trovati {len(extracted)} turni!", icon="✅")
+                    if archive and not picked:
+                        archive_sheet(archive, pdf_data, table)
 
     if st.session_state.pdf_processed:
         st.markdown("---")
         st.caption(f"📁 File: {file_name_display}")
         st.caption(f"👤 Persona: {st.session_state.surname}")
 
+    if archive:
+        st.markdown("---")
+        sheet_to_delete = show_archive(archive, archive_conf[2])
+
+if sheet_to_delete:
+    confirm_delete(sheet_to_delete, archive)
+
 # ── Main Area ────────────────────────────────────────────────────────────────
 st.title("📅 Turnizio Bar.S.A.")
 
-if not st.session_state.pdf_processed:
+if st.session_state.sheet_only:
+    st.warning(f"{st.session_state.sheet_only} Qui sotto c'è il foglio originale.")
+    display_pdf(st.session_state.input_pdf_bytes, use_zoom=True)
+
+elif not st.session_state.pdf_processed:
     st.info("👋 Benvenuto! Carica il PDF dei turni nella barra laterale a sinistra per iniziare.")
     col1, col2 = st.columns(2)
     with col1:
