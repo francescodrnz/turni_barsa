@@ -21,13 +21,17 @@ delle funzioni citate, i motivi nelle decisioni.
 - **Luogo** = etichetta del blocco. Un'etichetta fatta solo di parole sui giorni
   (`is_qualifier`: "domenica", "dal Lun. al Sabato") eredita il luogo del blocco
   sopra; un blocco vuoto e senza orari lo azzera.
-- **Orario** = cella della colonna 1, segmentata allo stesso modo e riportata a
-  `HH:MM-HH:MM` da `normalize_time`. Un orario scritto nella cella del
+- **Orario** = testo delle colonne fra l'etichetta e il primo giorno: una
+  ("turno", `8:00-14:00`) o due (`INIZIO` e `FINE`, dalla sett. 52 del 2026).
+  Ogni colonna è segmentata allo stesso modo, i testi si uniscono e
+  `normalize_time` li riporta a `HH:MM-HH:MM`. Un orario scritto nella cella del
   dipendente ha la precedenza.
 - **Trappole di pdfplumber**: le celle unite allargano i bbox verso destra e
   verso il basso, quindi si usano solo i bordi sinistro e superiore. Se manca il
-  bordo fra orario e lunedì il nome finisce in colonna 1: le colonne coperte si
-  rileggono per posizione.
+  bordo fra orario e lunedì il nome finisce nell'ultima colonna dell'orario: le
+  colonne coperte si rileggono per posizione. La tabella trovata può arrivare
+  fino alle indicazioni a destra, e le barrette della legenda partono proprio
+  sul suo bordo: `_legend` tiene 2 pt di tolleranza.
 - **Controlli**: PDF che non si apre, scansione, nessun header dei giorni, meno
   di `MIN_LOCATIONS` luoghi → `ValueError` con un messaggio.
 - `extract_shifts_for_person(table, cognome)` ritorna `(turni, avvisi)`: un
@@ -125,8 +129,9 @@ delle funzioni citate, i motivi nelle decisioni.
 Le prove fatte per ogni scelta stanno nelle "Conseguenze verificate" della sua
 decisione. Qui ci sono quelle che non stanno in nessuna.
 
-- 2026-12-08, `pdf_turni/`: 27 fogli, 22 letti senza errori e 5 scansioni
-  rifiutate.
+- 2026-12-18, `pdf_turni/`: 28 fogli, 23 letti senza errori e 5 scansioni
+  rifiutate. Con le colonne INIZIO/FINE i 22 fogli vecchi danno righe, turni e
+  indicazioni identici a prima.
 - 2026-11-20, bordo mancante fra orario e lunedì: cambiano solo tre turni, tutti
   di lunedì e prima persi come "Riposo" (sett. 48 Crudele a Villa Bonelli, sett.
   44 Iodice e dal 02 al 08 Ricchitelli al Paladisfida Borgia).

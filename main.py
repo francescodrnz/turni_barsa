@@ -173,7 +173,8 @@ def _legend(page, right):
     legend = []
     for r in page.rects:
         color = _color(r)
-        if not r.get('fill') or color is None or _is_dark(color) or r['x0'] <= right \
+        # Tolleranza di 2 pt: le barrette possono partire proprio sul bordo destro della tabella.
+        if not r.get('fill') or color is None or _is_dark(color) or r['x0'] < right - 2 \
                 or r['width'] <= 20 or r['height'] <= 4 or color in legend:
             continue
         if any(r['x0'] <= (c['x0'] + c['x1']) / 2 <= r['x1'] and r['top'] <= (c['top'] + c['bottom']) / 2 <= r['bottom']
@@ -257,8 +258,9 @@ def read_shift_table(file_path):
     Ritorna {"days": {col: (giorno, numero)}, "rows": [{"riga", "etichetta",
     "luogo", "orario", "celle"}]}.
     Il luogo è l'etichetta del blocco in colonna 0 (o del blocco sopra, se
-    l'etichetta è un qualificatore come "domenica"); l'orario è la cella della
-    colonna 1, anche quando copre più righe.
+    l'etichetta è un qualificatore come "domenica"); l'orario è il testo delle
+    colonne fra l'etichetta e il primo giorno (una, o INIZIO e FINE), anche
+    quando le celle coprono più righe.
     Solleva ValueError se il PDF non ha testo o se la tabella non ha la forma attesa.
     """
     try:
@@ -284,17 +286,22 @@ def read_shift_table(file_path):
             raise ValueError("Non trovo la tabella dei turni con l'intestazione dei giorni.")
         page, table, data, header_idx, days = best
 
-        x0, x1, x2 = (col.bbox[0] for col in table.columns[:3])
-        row_tops = [row.bbox[1] for row in table.rows] + [table.bbox[3]]
-        time_cell = {}
-        for a, b in _segments(page, row_tops, x1, x2):
-            text = _text_in(page, x1, row_tops[a], x2, row_tops[b + 1])
-            for i in range(a, b + 1):
-                time_cell[i] = text
-
         # Le celle unite allargano i bbox di righe e colonne verso destra e verso il
         # basso: affidabili sono solo i bordi sinistro e superiore.
         col_lefts = [col.bbox[0] for col in table.columns] + [table.bbox[2]]
+        row_tops = [row.bbox[1] for row in table.rows] + [table.bbox[3]]
+        # L'orario sta nelle colonne fra l'etichetta e il primo giorno: una ("turno",
+        # "8:00-14:00") o due ("INIZIO" e "FINE"), ognuna con le sue celle unite.
+        first_day = min(days)
+        time_cols = range(1, first_day)
+        x0, x1, x2 = col_lefts[0], col_lefts[1], col_lefts[first_day]
+        time_cell = {i: '' for i in range(len(data))}
+        for c in time_cols:
+            for a, b in _segments(page, row_tops, col_lefts[c], col_lefts[c + 1]):
+                text = _text_in(page, col_lefts[c], row_tops[a], col_lefts[c + 1], row_tops[b + 1])
+                for i in range(a, b + 1):
+                    time_cell[i] = f"{time_cell[i]} {text}".strip()
+
         day_x = {c: (col_lefts[c], col_lefts[c + 1]) for c in days}
         right = max(x1 for _, x1 in day_x.values())
         legend = _legend(page, right)
@@ -312,12 +319,12 @@ def read_shift_table(file_path):
                 cells = [str(c).strip() if c else '' for c in data[i]]
                 # Senza il bordo fra orario e lunedì, pdfplumber unisce le due celle e il
                 # nome finisce in colonna 1: le colonne coperte si rileggono per posizione.
-                time_box = table.rows[i].cells[1]
+                time_box = table.rows[i].cells[first_day - 1]
                 if time_box and time_box[2] > x2 + 1:
                     for c in days:
                         if col_lefts[c] < time_box[2] - 1:
                             cells[c] = _text_in(page, col_lefts[c], row_tops[i], col_lefts[c + 1], row_tops[i + 1])
-                    cells[1] = _text_in(page, x1, row_tops[i], x2, row_tops[i + 1])
+                    cells[first_day - 1] = _text_in(page, col_lefts[first_day - 1], row_tops[i], x2, row_tops[i + 1])
                 is_header = i <= header_idx or cells[1].lower() == 'turno'
                 colors = {c: _fill_at(page, sum(day_x[c]) / 2, (row_tops[i] + row_tops[i + 1]) / 2) for c in days}
                 rows.append({
@@ -413,7 +420,7 @@ def table_debug_rows(table):
         "Etichetta blocco": r["etichetta"],
         "Luogo": r["luogo"] or "",
         "Orario": r["orario"],
-        "Contenuto": " | ".join(c.replace('\n', ' ') for c in r["celle"][2:] if c),
+        "Contenuto": " | ".join(c.replace('\n', ' ') for c in r["celle"][min(table["days"]):] if c),
     } for r in table["rows"]]
 
 

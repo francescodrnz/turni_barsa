@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Aggiornato il 2026-12-08.
+Aggiornato il 2026-12-18.
 
 App Streamlit (deploy da `main`) e script locale che estraggono i turni di una
 persona dal PDF settimanale "servizio custodia e pulizia" e generano un PDF
@@ -8,7 +8,8 @@ riassuntivo.
 
 Il parser legge luogo e orario direttamente dal PDF, riconoscendo i blocchi dai
 bordi che Excel disegna in colonna 0 (decisione 0003), compreso il caso del
-bordo mancante fra orario e lunedì. Le scansioni senza testo vengono rifiutate
+bordo mancante fra orario e lunedì e l'orario diviso nelle colonne INIZIO e
+FINE. Le scansioni senza testo vengono rifiutate
 con un messaggio chiaro. La pulizia bagni del Castello viene dal colore delle
 celle e dall'orario del turno (decisione 0006). Il nome del file generato viene
 dai giorni della tabella e dalla data di creazione del PDF (decisione 0005).
