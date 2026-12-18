@@ -566,6 +566,12 @@ sheet_to_delete = None
 # ── Sidebar ──────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.image("https://www.barsa.it/wp-content/uploads/2024/05/barsalogo.png", width=180)
+    # Su Streamlit Cloud l'app sta in una cornice da cui Firefox Android non scarica: /~/+/ la apre senza.
+    host = st.context.headers.get("host", "")
+    agent = st.context.headers.get("user-agent", "")
+    if host.endswith(".streamlit.app") and "Android" in agent and "Firefox" in agent:
+        st.link_button("Firefox Android: apri qui per scaricare", f"https://{host}/~/+/",
+                       icon=":material/open_in_new:", width="stretch")
     st.markdown("### 📥 Caricamento")
     
     input_method = st.radio("Metodo di caricamento", ["File PDF", "Link Adobe Acrobat"], label_visibility="collapsed")

@@ -200,6 +200,12 @@ decisione. Qui ci sono quelle che non stanno in nessuna.
   `main.py`, l'app può dare `ImportError` perché il processo tiene il vecchio
   modulo in memoria. Rimedio: Manage app → ⋮ → Reboot app. Il riavvio reinstalla
   le dipendenze e richiede qualche minuto.
+- **Firefox su Android non scarica** da `<app>.streamlit.app`: l'app sta in
+  una cornice da cui i download non partono, né il PDF generato né i fogli
+  dell'archivio. Rimedio: l'indirizzo `<app>.streamlit.app/~/+/`, senza
+  cornice, dove il PDF si apre nel visore di Firefox. Solo a Firefox Android la
+  barra laterale mostra un tasto che lo apre in una scheda nuova, dove PDF e
+  cognome vanno rimessi (decisione 0010).
 - I nomi dei luoghi sono quelli scritti nel PDF, maiuscole comprese ("Permessi
   vari").
 - Il cognome si cerca come sottostringa: "Rossi" trova anche "Rossini".
@@ -275,7 +281,9 @@ vigore: [0003](decisioni/0003-luoghi-dai-bordi-del-pdf.md) lettura dai bordi,
 [0006](decisioni/0006-pulizia-bagni-dall-orario.md) pulizia bagni,
 [0007](decisioni/0007-layout-pdf-generato.md) layout del PDF,
 [0008](decisioni/0008-indicazioni-della-settimana.md) indicazioni,
-[0009](decisioni/0009-archivio-su-repo-github-privato.md) archivio. Superate:
+[0009](decisioni/0009-archivio-su-repo-github-privato.md) archivio,
+[0010](decisioni/0010-download-da-firefox-android.md) download da Firefox
+Android. Superate:
 [0001](decisioni/0001-struttura-hardcoded-per-indice.md),
 [0002](decisioni/0002-niente-struttura-di-riserva.md),
 [0004](decisioni/0004-pulizia-bagni-dalla-legenda.md).

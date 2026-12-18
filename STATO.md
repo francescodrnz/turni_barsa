@@ -29,5 +29,8 @@ I fogli originali si archiviano da soli in un repo GitHub privato (decisione
 Dentro ci sono i 27 fogli di `pdf_turni/`, da gennaio 2024 a dicembre 2026, non
 tutte le settimane.
 
-Etichette dei modelli e archivio funzionano su Streamlit Cloud. Niente di aperto
-in TODO.md.
+Da Firefox su Android i download non partono dalla cornice di Streamlit Cloud:
+solo per quel browser la barra laterale ha un tasto che apre l'app senza
+cornice (decisione 0010), da provare da telefono dopo il rilascio.
+
+Etichette dei modelli e archivio funzionano su Streamlit Cloud.
